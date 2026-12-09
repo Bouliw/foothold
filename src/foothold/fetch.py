@@ -169,10 +169,11 @@ def _follow(url, headers, data, limit, delay, robots):
         if status in (301, 302, 303, 307, 308) and hdrs.get('location'):
             try:
                 url = urljoin(url, hdrs['location'])
-                moved = urlsplit(url).netloc != parts.netloc
+                target = urlsplit(url)
+                moved = (target.scheme, target.netloc) != (parts.scheme, parts.netloc)  # https to http counts too
             except ValueError:
                 raise FetchError(f'{parts.hostname}: redirect to an invalid address')
-            if moved:  # keys and request bodies stay with the host they were meant for
+            if moved:  # keys and request bodies stay with the host and scheme they were meant for
                 headers = {k: v for k, v in headers.items() if k.lower() not in SECRET_HEADERS}
             if moved or status in (301, 302, 303):
                 data = None

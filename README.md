@@ -69,10 +69,13 @@ model and address it is about to use. `--provider`, `--model` and `--base-url` (
 address given without a provider is treated as an OpenAI-compatible server, so an
 Anthropic key is never sent to it.
 
-Variables can live in a `.env` file in the folder you run foothold from. A `.env` that
-sets the address while the key comes from your own environment is refused: a folder
-someone shared with you cannot redirect your key. With a local model nothing leaves your
-machine except the requests to the public sources below.
+Variables can live in a `.env` file in the folder you run foothold from. Only the
+`FOOTHOLD_*` settings and the two API keys are read from it (a proxy, a certificate
+bundle or `ANTHROPIC_BASE_URL` there is ignored), and a `.env` that sets the address
+while the key comes from your own environment is refused: a folder someone shared with
+you cannot redirect your key. With a local model nothing leaves your machine except the
+requests to the public sources below, and the model server is reached directly, even
+when a proxy is set.
 
 ## Sources
 

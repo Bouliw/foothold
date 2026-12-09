@@ -7,6 +7,7 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 TIMEOUT = 900
@@ -32,11 +33,20 @@ def settings():
     return {'provider': provider, 'model': env.get('FOOTHOLD_MODEL', ''), 'base_url': env.get('FOOTHOLD_BASE_URL', '')}
 
 
+def _opener(url):
+    """A model server on this machine is reached directly, never through an HTTP(S)_PROXY of the environment:
+    the evidence and the key must not leave the computer."""
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    if host in ('localhost', '127.0.0.1', '::1') or host.endswith('.localhost') or host.startswith('127.'):
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener()
+
+
 def _http(url, body=None, key=None):
     headers = {'Content-Type': 'application/json'} | ({'Authorization': f'Bearer {key}'} if key else {})
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # the user's own model server, local ones included
+        with _opener(url).open(req, timeout=TIMEOUT) as resp:  # the user's own model server, local ones included
             return json.loads(resp.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
         raise LLMError(f'{url}: HTTP {e.code} {e.read().decode("utf-8", "replace")[-300:]}')

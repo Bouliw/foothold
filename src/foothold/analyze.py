@@ -247,4 +247,10 @@ def validate(raw, offer, evidence, gaps):
 
 
 def slug(domain):
-    return re.sub(r'[^a-z0-9]+', '-', domain.lower()).strip('-')
+    """A file name for a domain: an international domain keeps its letters (in punycode), and a name with
+    nothing usable left still gets a file inside the output folder."""
+    try:
+        domain = domain.encode('idna').decode('ascii')
+    except UnicodeError:
+        pass
+    return re.sub(r'[^a-z0-9]+', '-', domain.lower()).strip('-') or 'company'

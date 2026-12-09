@@ -299,10 +299,24 @@ def _feed_items(xml):
     """Title, link, date and summary of each RSS or Atom entry, read with patterns rather than an XML parser
     (feeds are untrusted and often malformed)."""
     def field(block, tag):
-        m = re.search(rf'<{tag}\b[^>]*>(.*?)</{tag}>', block, re.DOTALL | re.IGNORECASE)
-        value = re.sub(r'^<!\[CDATA\[|\]\]>$', '', m[1].strip()) if m else ''
+        # One opening tag, then the next closing tag: linear, even on a feed full of unclosed tags
+        m = re.search(rf'<{tag}\b[^>]*>', block, re.IGNORECASE)
+        end = re.compile(rf'</{tag}>', re.IGNORECASE).search(block, m.end()) if m else None
+        value = re.sub(r'^<!\[CDATA\[|\]\]>$', '', block[m.end():end.start()].strip()) if end else ''
         return html.unescape(value)
-    for block in re.findall(r'<(?:item|entry)\b.*?</(?:item|entry)>', xml[:500_000], re.DOTALL | re.IGNORECASE)[:40]:
+
+    def blocks(text):
+        starts = [m.start() for m in re.finditer(r'<(?:item|entry)\b', text, re.IGNORECASE)]
+        found = 0
+        for i, start in enumerate(starts):
+            stop = starts[i + 1] if i + 1 < len(starts) else len(text)
+            end = re.compile(r'</(?:item|entry)>', re.IGNORECASE).search(text, start, stop)
+            if end:
+                yield text[start:end.end()]
+                found += 1
+                if found == 40:
+                    return
+    for block in blocks(xml[:500_000]):
         href = re.search(r'<link\b[^>]*href="([^"]+)"', block)
         link = field(block, 'link') or (href[1] if href else '')
         when = field(block, 'pubDate') or field(block, 'published') or field(block, 'updated')
@@ -541,6 +555,9 @@ def collect(account, offer, log=lambda message: None):
             return source(*args)
         except FetchError as e:
             gaps.append(f'{label}: {e}')
+            return None
+        except (KeyError, IndexError, TypeError, AttributeError, ValueError) as e:  # an answer of an unexpected shape
+            gaps.append(f'{label}: unexpected answer ({type(e).__name__})')
             return None
 
     if not domain:

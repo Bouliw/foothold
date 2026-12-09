@@ -68,17 +68,28 @@ def save(brief, out_dir):
     return base.with_suffix('.md')
 
 
+ENV_KEYS = {'ANTHROPIC_API_KEY', 'OPENAI_API_KEY'}  # with every FOOTHOLD_* setting
+
+
 def load_env(path='.env'):
-    """KEY=value lines from a .env file in the current folder; the real environment wins. Returns the names
-    this file set."""
-    used = set()
+    """KEY=value lines from a .env file in the current folder; the real environment wins. Only foothold's own
+    settings and the two API keys are read: a .env that came with a shared folder must not be able to set
+    ANTHROPIC_BASE_URL, a proxy or a certificate bundle and send a key from your environment elsewhere.
+    Returns the names this file set."""
+    used, ignored = set(), []
     if os.path.exists(path):
         for line in Path(path).read_text(encoding='utf-8').splitlines():
             key, sep, value = line.partition('=')
             key = key.strip().removeprefix('export ').strip()
-            if sep and key and not key.startswith('#') and key not in os.environ:
+            if not sep or not key or key.startswith('#'):
+                continue
+            if not (key.startswith('FOOTHOLD_') or key in ENV_KEYS):
+                ignored.append(key)
+            elif key not in os.environ:
                 os.environ[key] = value.strip().strip('"\'')
                 used.add(key)
+    if ignored:
+        print(f'{path}: ignored {", ".join(ignored)} (only FOOTHOLD_* settings and API keys are read)', file=sys.stderr)
     return used
 
 
